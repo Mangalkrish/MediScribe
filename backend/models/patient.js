@@ -89,17 +89,14 @@ const patientSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes
 patientSchema.index({ patientId: 1 });
 patientSchema.index({ firstName: 1, lastName: 1 });
 patientSchema.index({ 'contactInfo.email': 1 });
 
-// Virtual for full name
 patientSchema.virtual('fullName').get(function() {
   return `${this.firstName} ${this.lastName}`;
 });
 
-// Virtual for age
 patientSchema.virtual('age').get(function() {
   const today = new Date();
   const birthDate = new Date(this.dateOfBirth);
@@ -113,7 +110,6 @@ patientSchema.virtual('age').get(function() {
   return age;
 });
 
-// Ensure virtual fields are serialized
 patientSchema.set('toJSON', {
   virtuals: true
 });

@@ -102,7 +102,7 @@ const symptomSchema = new mongoose.Schema({
       enum: ['boolean', 'scale', 'multiple-choice', 'text'],
       default: 'boolean'
     },
-    options: [String], // For multiple choice
+    options: [String], 
     importance: {
       type: Number,
       min: 1,
@@ -133,20 +133,14 @@ const symptomSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes
-symptomSchema.index({ name: 1 });
 symptomSchema.index({ category: 1 });
-symptomSchema.index({ urgencyLevel: 1 });
-symptomSchema.index({ bodyParts: 1 });
 
-// Text index for search
 symptomSchema.index({
   name: 'text',
   description: 'text',
   synonyms: 'text'
 });
 
-// Static method to search symptoms
 symptomSchema.statics.searchSymptoms = function(query, options = {}) {
   const searchOptions = {
     $text: { $search: query }
@@ -170,17 +164,14 @@ symptomSchema.statics.searchSymptoms = function(query, options = {}) {
     .limit(options.limit || 20);
 };
 
-// Static method to find by body part
 symptomSchema.statics.findByBodyPart = function(bodyPart) {
   return this.find({ bodyParts: bodyPart });
 };
 
-// Method to check urgency
 symptomSchema.methods.isUrgent = function() {
   return ['high', 'emergency'].includes(this.urgencyLevel);
 };
 
-// Method to get assessment questions
 symptomSchema.methods.getAssessmentQuestions = function(importance = 5) {
   return this.questions.filter(q => q.importance >= importance);
 };

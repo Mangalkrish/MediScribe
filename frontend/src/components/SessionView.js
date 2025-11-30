@@ -34,21 +34,18 @@ const SessionView = ({ onSessionUpdate }) => {
     try {
       setLoading(true);
       
-      // Load session details
       const sessionResponse = await fetch(`/api/sessions/${sessionId}`);
       if (sessionResponse.ok) {
         const sessionData = await sessionResponse.json();
         setSession(sessionData);
       }
 
-      // Load transcriptions
       const transcriptionsResponse = await fetch(`/api/sessions/${sessionId}/transcriptions`);
       if (transcriptionsResponse.ok) {
         const transcriptionsData = await transcriptionsResponse.json();
         setTranscriptions(transcriptionsData.transcriptions || []);
       }
 
-      // Load summary
       const summaryResponse = await fetch(`/api/sessions/${sessionId}/summary`);
       if (summaryResponse.ok) {
         const summaryData = await summaryResponse.json();
@@ -133,8 +130,7 @@ const SessionView = ({ onSessionUpdate }) => {
         </Typography>
       </Box>
 
-      <Grid container spacing={3}>
-        {/* Session Information */}
+      <Grid container spacing={3}>  
         <Grid item xs={12} md={6}>
           <Card>
             <CardContent>
@@ -193,7 +189,6 @@ const SessionView = ({ onSessionUpdate }) => {
           </Card>
         </Grid>
 
-        {/* Transcriptions */}
         <Grid item xs={12} md={6}>
           <Card>
             <CardContent>
@@ -231,7 +226,6 @@ const SessionView = ({ onSessionUpdate }) => {
           </Card>
         </Grid>
 
-        {/* Summary */}
         {summary && (
           <Grid item xs={12}>
             <Card>

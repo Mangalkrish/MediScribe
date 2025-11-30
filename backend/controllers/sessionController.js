@@ -2,7 +2,6 @@ const Session = require('../models/session');
 const Patient = require('../models/patient');
 const Joi = require('joi');
 
-// Validation schemas
 const sessionValidationSchema = Joi.object({
   patientId: Joi.string().optional().allow(''),
   doctorName: Joi.string().required().trim().min(2).max(100),
@@ -14,7 +13,6 @@ const sessionValidationSchema = Joi.object({
 });
 
 const sessionController = {
-  // Create new session
   async createSession(req, res) {
     try {
       const { error, value } = sessionValidationSchema.validate(req.body);
@@ -36,7 +34,6 @@ const sessionController = {
         notes
       } = value;
 
-      // If patientId is provided, verify patient exists
       let patient = null;
       if (patientId) {
         patient = await Patient.findById(patientId);
@@ -48,7 +45,6 @@ const sessionController = {
         }
       }
 
-      // Create new session
       const session = new Session({
         patient: patient ? patient._id : null,
         doctorName,
@@ -63,7 +59,6 @@ const sessionController = {
 
       await session.save();
 
-      // Populate patient data for response
       await session.populate('patient');
 
       console.log(`New session created: ${session.sessionId} by ${doctorName}`);
@@ -82,7 +77,6 @@ const sessionController = {
     }
   },
 
-  // Get session by ID
   async getSession(req, res) {
     try {
       const { sessionId } = req.params;
@@ -111,7 +105,6 @@ const sessionController = {
     }
   },
 
-  // Get all sessions with filtering and pagination
   async getAllSessions(req, res) {
     try {
       const {
@@ -126,7 +119,6 @@ const sessionController = {
         search
       } = req.query;
 
-      // Build query
       const query = {};
       
       if (status) query.status = status;
@@ -134,14 +126,12 @@ const sessionController = {
       if (sessionType) query.sessionType = sessionType;
       if (priority) query.priority = priority;
       
-      // Date range filter
       if (startDate || endDate) {
         query.startTime = {};
         if (startDate) query.startTime.$gte = new Date(startDate);
         if (endDate) query.startTime.$lte = new Date(endDate);
       }
 
-      // Search filter (doctor name or notes)
       if (search) {
         query.$or = [
           { doctorName: { $regex: search, $options: 'i' } },
@@ -177,13 +167,11 @@ const sessionController = {
     }
   },
 
-  // Update session
   async updateSession(req, res) {
     try {
       const { sessionId } = req.params;
       const updates = req.body;
 
-      // Remove fields that shouldn't be updated directly
       delete updates.sessionId;
       delete updates.startTime;
       delete updates.transcriptions;
@@ -216,7 +204,6 @@ const sessionController = {
     }
   },
 
-  // End session
   async endSession(req, res) {
     try {
       const { sessionId } = req.params;
@@ -238,7 +225,6 @@ const sessionController = {
         });
       }
 
-      // End the session
       await session.endSession();
       
       if (notes) {
@@ -267,7 +253,6 @@ const sessionController = {
     }
   },
 
-  // Delete session
   async deleteSession(req, res) {
     try {
       const { sessionId } = req.params;
@@ -280,9 +265,6 @@ const sessionController = {
           message: 'The specified session does not exist'
         });
       }
-
-      // TODO: Also delete associated transcriptions, summaries, etc.
-      // This should be handled carefully to maintain data integrity
 
       await Session.findByIdAndDelete(sessionId);
 
@@ -301,7 +283,6 @@ const sessionController = {
     }
   },
 
-  // Get session statistics
   async getSessionStats(req, res) {
     try {
       const { sessionId } = req.params;

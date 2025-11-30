@@ -1,11 +1,8 @@
-// In services/transcriptionService.js
-
 const speech = require('@google-cloud/speech');
-const fs = require('fs'); // Use the non-promise version for createReadStream
-const fsp = require('fs').promises; // Use promise version for stat and unlink
+const fs = require('fs');
+const fsp = require('fs').promises;
 const config = require('../config');
 
-// Initialize Google Cloud Speech client
 let speechClient = null;
 try {
   if (config.googleCloudKeyFile) {
@@ -32,31 +29,28 @@ const transcriptionService = {
         throw new Error('Google Cloud Speech client not configured.');
       }
 
-      await fsp.stat(audioFilePath); // Check if file exists using promises
+      await fsp.stat(audioFilePath);
 
-      // Read the audio file
       const audioBytes = await fsp.readFile(audioFilePath);
 
-      // Configure the speech recognition request
       const request = {
         audio: {
           content: audioBytes.toString('base64'),
         },
         config: {
-          encoding: 'WEBM_OPUS', // Adjust based on your audio format
-          sampleRateHertz: 48000, // Adjust based on your audio format
+          encoding: 'WEBM_OPUS',
+          sampleRateHertz: 48000,
           languageCode: this.getLanguageCode(language),
           alternativeLanguageCodes: this.getAlternativeLanguages(language),
           enableAutomaticPunctuation: true,
           enableWordTimeOffsets: true,
           enableSpeakerDiarization: true,
-          diarizationSpeakerCount: 2, // Adjust based on expected speakers
-          model: 'latest_long', // Use latest model for better accuracy
+          diarizationSpeakerCount: 2,
+          model: 'latest_long',
           useEnhanced: true,
         },
       };
 
-      // Perform the transcription
       const [response] = await speechClient.recognize(request);
       
       if (!response.results || response.results.length === 0) {
@@ -66,12 +60,10 @@ const transcriptionService = {
       const processingTime = Date.now() - startTime;
       console.log(`Transcription completed in ${processingTime}ms for ID: ${transcriptionId}`);
 
-      // Extract transcription text and metadata
       const transcriptionText = response.results
         .map(result => result.alternatives[0].transcript)
         .join(' ');
 
-      // Extract speaker-labeled segments
       const segments = this.extractSpeakerSegments(response.results);
 
       return {
@@ -91,17 +83,16 @@ const transcriptionService = {
     } catch (error) {
       const processingTime = Date.now() - startTime;
       console.error(`Transcription failed after ${processingTime}ms:`, error);
-      
-      // Handle Google Cloud Speech API errors
+
       if (error.code) {
         switch (error.code) {
-          case 3: // INVALID_ARGUMENT
+          case 3:
             throw new Error('Invalid audio file format or configuration.');
-          case 7: // PERMISSION_DENIED
+          case 7:
             throw new Error('Invalid Google Cloud credentials.');
-          case 8: // RESOURCE_EXHAUSTED
+          case 8:
             throw new Error('Google Cloud API quota exceeded.');
-          case 13: // INTERNAL
+          case 13:
             throw new Error('Google Cloud internal error.');
           default:
             throw new Error(`Google Cloud Speech API Error (Code ${error.code}): ${error.message}`);
@@ -110,12 +101,10 @@ const transcriptionService = {
       
       throw new Error(`Transcription failed: ${error.message}`);
     } finally {
-      // Clean up the uploaded file after processing
       await this.cleanupAudioFile(audioFilePath);
     }
   },
 
-  // Extract speaker-labeled segments from Google Speech response
   extractSpeakerSegments(results) {
     const segments = [];
     
@@ -123,7 +112,6 @@ const transcriptionService = {
       if (result.alternatives && result.alternatives[0]) {
         const alternative = result.alternatives[0];
         
-        // If word-level info is available, group by speaker
         if (alternative.words) {
           let currentSpeaker = null;
           let currentSegment = {
@@ -137,12 +125,10 @@ const transcriptionService = {
             const speakerTag = word.speakerTag || 0;
             
             if (currentSpeaker !== speakerTag) {
-              // Save previous segment if it exists
               if (currentSegment.text.trim()) {
                 segments.push({ ...currentSegment });
               }
               
-              // Start new segment
               currentSpeaker = speakerTag;
               currentSegment = {
                 text: word.word,
@@ -151,18 +137,15 @@ const transcriptionService = {
                 speaker: speakerTag
               };
             } else {
-              // Continue current segment
               currentSegment.text += ' ' + word.word;
               currentSegment.endTime = parseFloat(word.endTime?.seconds || 0) + parseFloat(word.endTime?.nanos || 0) / 1e9;
             }
           });
           
-          // Add final segment
           if (currentSegment.text.trim()) {
             segments.push(currentSegment);
           }
         } else {
-          // Fallback: single segment without speaker info
           segments.push({
             text: alternative.transcript,
             startTime: 0,
@@ -176,22 +159,20 @@ const transcriptionService = {
     return segments;
   },
 
-  // Get Google Cloud Speech language code
   getLanguageCode(language) {
     const languageMap = {
       'en': 'en-US',
       'hi': 'hi-IN',
-      'bn': 'bn-IN', // Bengali (India)
-      'te': 'te-IN', // Telugu
-      'mr': 'mr-IN', // Marathi
-      'ta': 'ta-IN', // Tamil
-      'gu': 'gu-IN', // Gujarati
-      'kn': 'kn-IN'  // Kannada
+      'bn': 'bn-IN',
+      'te': 'te-IN',
+      'mr': 'mr-IN',
+      'ta': 'ta-IN',
+      'gu': 'gu-IN',
+      'kn': 'kn-IN'
     };
     return languageMap[language] || 'en-US';
   },
 
-  // Get alternative language codes for better recognition
   getAlternativeLanguages(language) {
     const alternativeMap = {
       'en': ['en-US', 'en-GB'],
@@ -211,16 +192,13 @@ const transcriptionService = {
       await fsp.unlink(filePath);
       console.log(`Cleaned up audio file: ${filePath}`);
     } catch (error) {
-      // Ignore errors if file doesn't exist, but log others
       if (error.code !== 'ENOENT') {
         console.warn(`Failed to cleanup audio file: ${filePath}`, error);
       }
     }
   },
   
-  // Other service methods can remain...
   async startStreamTranscription(audioStream, sessionId) {
-    // This is a placeholder for real-time transcription
     console.log(`Starting stream transcription for session: ${sessionId}`);
     
     return {

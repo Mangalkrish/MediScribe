@@ -5,5 +5,10 @@ module.exports = {
     redisUrl: process.env.REDIS_URL,
     geminiApiKey: process.env.GEMINI_API_KEY,
     googleCloudProjectId: process.env.GOOGLE_CLOUD_PROJECT_ID,
-    googleCloudKeyFile: process.env.GOOGLE_CLOUD_KEY_FILE // Path to service account JSON
+    googleCloudKeyFile: process.env.GOOGLE_CLOUD_KEY_FILE,
+    graphDb: {
+        uri: process.env.NEO4J_URI,
+        user: process.env.NEO4J_USER,
+        password: process.env.NEO4J_PASSWORD
+      },
 };

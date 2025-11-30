@@ -6,12 +6,10 @@ import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { toast } from 'react-toastify';
 
-// Import components
 import DoctorInterface from './components/DoctorInterface';
 import SessionList from './components/SessionList';
 import SessionView from './components/SessionView';
 
-// Create theme
 const theme = createTheme({
   palette: {
     mode: 'light',
@@ -59,15 +57,13 @@ function App() {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Session management functions
   const createNewSession = (sessionData) => {
     setCurrentSession(sessionData);
     setSessions(prev => [sessionData, ...prev]);
   };
 
-  const updateSession = (id, updates) => { // FIX: Use a generic 'id' parameter
+  const updateSession = (id, updates) => {
     setCurrentSession(prev => 
-      // FIX: Compare with prev._id
       prev && prev._id === id 
         ? { ...prev, ...updates }
         : prev
@@ -75,7 +71,6 @@ function App() {
     
     setSessions(prev => 
       prev.map(session => 
-        // FIX: Compare with session._id
         session._id === id 
           ? { ...session, ...updates }
           : session
@@ -83,7 +78,7 @@ function App() {
     );
   };
 
-  const endCurrentSession = async () => { // Make the function async
+  const endCurrentSession = async () => {
     if (currentSession) {
       try {
         const response = await fetch(`/api/sessions/${currentSession._id}/end`, {
@@ -94,7 +89,6 @@ function App() {
         if (response.ok) {
           const endedSessionData = await response.json();
           
-          // Update local state with final data from server
           updateSession(currentSession._id, { 
             status: 'completed',
             endTime: endedSessionData.session.endTime,
@@ -113,7 +107,6 @@ function App() {
     }
   };
 
-  // Load sessions on app start
   useEffect(() => {
     const loadSessions = async () => {
       setLoading(true);
@@ -138,7 +131,6 @@ function App() {
       <CssBaseline />
       <Router>
         <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-          {/* Header */}
           <AppBar position="static" elevation={1}>
             <Toolbar>
               <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
@@ -163,10 +155,8 @@ function App() {
             </Toolbar>
           </AppBar>
 
-          {/* Main Content */}
           <Container maxWidth="xl" sx={{ flex: 1, py: 3 }}>
             <Routes>
-              {/* Main Interface */}
               <Route 
                 path="/" 
                 element={
@@ -180,7 +170,6 @@ function App() {
                 } 
               />
               
-              {/* Sessions List */}
               <Route 
                 path="/sessions" 
                 element={
@@ -192,7 +181,6 @@ function App() {
                 } 
               />
               
-              {/* Individual Session View */}
               <Route 
                 path="/sessions/:sessionId" 
                 element={
@@ -202,12 +190,10 @@ function App() {
                 } 
               />
               
-              {/* Redirect unknown routes to home */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Container>
 
-          {/* Toast Notifications */}
           <ToastContainer
             position="bottom-right"
             autoClose={5000}

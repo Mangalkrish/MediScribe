@@ -35,6 +35,7 @@ const DoctorInterface = ({
 }) => {
   const [sessionForm, setSessionForm] = useState({
     doctorName: '',
+    patientName: '', 
     sessionType: 'consultation',
     department: '',
     priority: 'normal'
@@ -48,7 +49,6 @@ const DoctorInterface = ({
     generating: false
   });
 
-  // Clear transcriptions when session ends
   useEffect(() => {
     if (!currentSession) {
       setTranscriptions([]);
@@ -60,6 +60,11 @@ const DoctorInterface = ({
   const handleCreateSession = async () => {
     if (!sessionForm.doctorName.trim()) {
       toast.error('Doctor name is required');
+      return;
+    }
+    
+    if (!sessionForm.patientName.trim()) {
+      toast.error('Patient name is required');
       return;
     }
 
@@ -77,12 +82,12 @@ const DoctorInterface = ({
         toast.success('Session created successfully');
         setSessionForm({
           doctorName: '',
+          patientName: '',
           sessionType: 'consultation', 
           department: '',
           priority: 'normal'
         });
       } else {
-        // Handle non-ok responses (e.g., 400, 500)
         const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.message || errorData.error || 'Failed to create session. Please try again.';
         toast.error(errorMessage);
@@ -172,6 +177,14 @@ const DoctorInterface = ({
                   fullWidth
                   required
                 />
+                      
+                <TextField 
+                  label="Patient Name"
+                  value={sessionForm.patientName}
+                  onChange={(e) => setSessionForm(prev => ({ ...prev, patientName: e.target.value }))}
+                  fullWidth
+                  required
+                />
                 
                 <FormControl fullWidth>
                   <InputLabel>Session Type</InputLabel>
@@ -254,7 +267,6 @@ const DoctorInterface = ({
         </Card>
       </Grid>
 
-      {/* Summary Section */}
       {currentSession && transcriptions.length > 0 && (
         <Grid item xs={12} md={6}>
           <Card>
@@ -307,7 +319,6 @@ const DoctorInterface = ({
         </Grid>
       )}
 
-      {/* Reflexive Questions Section */}
       {currentSession && transcriptions.length > 0 && (
         <Grid item xs={12} md={6}>
           <Card>

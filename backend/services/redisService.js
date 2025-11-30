@@ -49,7 +49,6 @@ class RedisService {
     }
   }
 
-  // Session caching methods
   async cacheSession(sessionId, sessionData, ttl = 3600) {
     try {
       if (!this.isConnected) return false;
@@ -77,7 +76,6 @@ class RedisService {
     }
   }
 
-  // Transcription status caching
   async cacheTranscriptionStatus(transcriptionId, status, ttl = 1800) {
     try {
       if (!this.isConnected) return false;
@@ -103,7 +101,6 @@ class RedisService {
     }
   }
 
-  // Rate limiting
   async checkRateLimit(identifier, maxRequests = 100, windowSeconds = 900) {
     try {
       if (!this.isConnected) return { allowed: true, remaining: maxRequests };
@@ -125,7 +122,6 @@ class RedisService {
     }
   }
 
-  // Generic cache methods
   async set(key, value, ttl = 3600) {
     try {
       if (!this.isConnected) return false;
@@ -178,7 +174,6 @@ class RedisService {
     }
   }
 
-  // Pub/Sub for real-time updates
   async publish(channel, message) {
     try {
       if (!this.isConnected) return false;
@@ -214,7 +209,6 @@ class RedisService {
     }
   }
 
-  // Health check
   async healthCheck() {
     try {
       if (!this.isConnected) return false;
@@ -227,7 +221,6 @@ class RedisService {
     }
   }
 
-  // Get Redis info
   async getInfo() {
     try {
       if (!this.isConnected) return null;
@@ -241,7 +234,6 @@ class RedisService {
   }
 }
 
-// Export singleton instance
 const redisService = new RedisService();
 
 module.exports = redisService;

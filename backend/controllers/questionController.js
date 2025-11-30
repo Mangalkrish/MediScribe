@@ -2,15 +2,11 @@ const questionService = require('../services/questionService');
 const Session = require('../models/session');
 
 const questionController = {
-  /**
-   * Generate reflexive questions for a session
-   */
   async generateQuestions(req, res) {
     try {
       const { sessionId } = req.params;
       console.log(`Generating questions for session: ${sessionId}`);
 
-      // Verify session exists
       const session = await Session.findById(sessionId)
         .populate('transcriptions');
 
@@ -21,7 +17,6 @@ const questionController = {
         });
       }
 
-      // Check if session has transcriptions
       if (!session.transcriptions || session.transcriptions.length === 0) {
         return res.status(400).json({
           error: 'No transcriptions found',
@@ -29,7 +24,6 @@ const questionController = {
         });
       }
 
-      // Combine all transcription text
       const transcriptionText = session.transcriptions
         .filter(t => t.status === 'completed')
         .map(t => t.transcriptionText)
@@ -42,7 +36,6 @@ const questionController = {
         });
       }
 
-      // Generate questions using the question service
       const questions = await questionService.generateReflexiveQuestions(
         sessionId, 
         transcriptionText
@@ -72,15 +65,11 @@ const questionController = {
     }
   },
 
-  /**
-   * Generate specific type of questions
-   */
   async generateSpecificQuestions(req, res) {
     try {
       const { sessionId, type } = req.params;
       console.log(`Generating ${type} questions for session: ${sessionId}`);
 
-      // Validate question type
       const validTypes = ['clinical', 'followup', 'differential', 'education'];
       if (!validTypes.includes(type)) {
         return res.status(400).json({
@@ -89,7 +78,6 @@ const questionController = {
         });
       }
 
-      // Verify session exists
       const session = await Session.findById(sessionId)
         .populate('transcriptions');
 
@@ -100,7 +88,6 @@ const questionController = {
         });
       }
 
-      // Combine transcription text
       const transcriptionText = session.transcriptions
         .filter(t => t.status === 'completed')
         .map(t => t.transcriptionText)
@@ -115,7 +102,6 @@ const questionController = {
 
       let questions = [];
       
-      // Generate specific type of questions
       switch (type) {
         case 'clinical':
           questions = await questionService.generateClinicalQuestions(transcriptionText);
@@ -149,10 +135,7 @@ const questionController = {
       });
     }
   },
-
-  /**
-   * Get available question categories
-   */
+  
   async getQuestionCategories(req, res) {
     try {
       const categories = {

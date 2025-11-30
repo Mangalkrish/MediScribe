@@ -42,7 +42,7 @@ const transcriptionSchema = new mongoose.Schema({
     default: 'unknown'
   },
   timestamp: {
-    start: Number, // seconds from session start
+    start: Number, 
     end: Number
   },
   processingMetadata: {
@@ -68,8 +68,7 @@ const transcriptionSchema = new mongoose.Schema({
 }, {
   timestamps: true
 });
-
-// Indexes
+  
 transcriptionSchema.index({ transcriptionId: 1 });
 transcriptionSchema.index({ session: 1 });
 transcriptionSchema.index({ status: 1 });

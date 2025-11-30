@@ -10,8 +10,8 @@ const apiRoutes = require('./routes/api');
 const winston = require('winston');
 const path = require('path');
 const redisService = require('./services/redisService');
+const graphService = require('./services/graphService');
 
-// Configure logger
 const logger = winston.createLogger({
   level: 'info',
   format: winston.format.combine(
@@ -32,7 +32,6 @@ const logger = winston.createLogger({
 const app = express();
 const server = createServer(app);
 
-// Socket.IO setup
 const io = new Server(server, {
   cors: {
     origin: process.env.FRONTEND_URL || "http://localhost:3000",
@@ -40,35 +39,28 @@ const io = new Server(server, {
   }
 });
 
-// Socket.IO event handlers
 io.on('connection', (socket) => {
   logger.info(`Client connected: ${socket.id}`);
   
-  // Handle joining session rooms
   socket.on('join-session', (sessionId) => {
     socket.join(sessionId);
     logger.info(`Client ${socket.id} joined session room: ${sessionId}`);
     
-    // Confirm the join
     socket.emit('joined-session', { sessionId });
   });
   
-  // Handle leaving session rooms
   socket.on('leave-session', (sessionId) => {
     socket.leave(sessionId);
     logger.info(`Client ${socket.id} left session room: ${sessionId}`);
   });
   
-  // Handle disconnection
   socket.on('disconnect', () => {
     logger.info(`Client disconnected: ${socket.id}`);
   });
 });
 
-// Make io available to routes
 app.set('io', io);
 
-// Middleware
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -90,20 +82,16 @@ app.use(cors({
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Create uploads directory if it doesn't exist
 const uploadDir = path.join(__dirname, 'uploads');
 require('fs').mkdirSync(uploadDir, { recursive: true });
 
-// Static files
 app.use('/uploads', express.static(uploadDir));
 
-// Request logging middleware
 app.use((req, res, next) => {
   logger.info(`${req.method} ${req.path} - ${req.ip}`);
   next();
 });
 
-// MongoDB connection
 mongoose.connect(config.mongoUri, {
   useNewUrlParser: true,
   useUnifiedTopology: true,
@@ -116,7 +104,6 @@ mongoose.connect(config.mongoUri, {
   process.exit(1);
 });
 
-// Redis connection
 redisService.connect()
   .then(() => {
     logger.info('Connected to Redis');
@@ -126,10 +113,8 @@ redisService.connect()
     logger.warn('Continuing without Redis (caching disabled)');
   });
 
-// Routes
 app.use('/api', apiRoutes);
 
-// Health check endpoint
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'OK',
@@ -139,7 +124,6 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Socket.IO connection handling
 io.on('connection', (socket) => {
   logger.info(`User connected: ${socket.id}`);
 
@@ -162,7 +146,6 @@ io.on('connection', (socket) => {
   });
 });
 
-// Error handling middleware
 app.use((err, req, res, next) => {
   logger.error('Unhandled error:', err);
   
@@ -179,7 +162,6 @@ app.use((err, req, res, next) => {
   });
 });
 
-// 404 handler
 app.use('*', (req, res) => {
   res.status(404).json({
     error: 'Not Found',
@@ -187,7 +169,6 @@ app.use('*', (req, res) => {
   });
 });
 
-// Graceful shutdown
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received. Shutting down gracefully...');
   server.close(async () => {
@@ -196,6 +177,13 @@ process.on('SIGTERM', () => {
       logger.info('Redis disconnected');
     } catch (error) {
       logger.warn('Redis disconnect error:', error);
+    }
+
+    try {
+      await graphService.close();
+      logger.info('Neo4j driver closed');
+    } catch (error) {
+      logger.warn('Neo4j driver close error:', error);
     }
     
     mongoose.connection.close(false, () => {

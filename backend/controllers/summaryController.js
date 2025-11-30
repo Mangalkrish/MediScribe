@@ -1,16 +1,14 @@
 const Summary = require('../models/summary');
 const Session = require('../models/session');
 const summaryService = require('../services/summaryService');
-const Joi = require('joi');
+const graphService = require('../services/graphService');
 
 const summaryController = {
-  // Generate summary for session
   async generateSummary(req, res) {
     try {
       const { sessionId } = req.params;
       const { regenerate = false } = req.body;
 
-      // Verify session exists
       const session = await Session.findById(sessionId)
         .populate('transcriptions')
         .populate('summary');
@@ -22,7 +20,6 @@ const summaryController = {
         });
       }
 
-      // Check if transcriptions exist
       if (!session.transcriptions || session.transcriptions.length === 0) {
         return res.status(400).json({
           error: 'No transcriptions found',
@@ -30,7 +27,6 @@ const summaryController = {
         });
       }
 
-      // Check if summary already exists and regenerate is false
       if (session.summary && !regenerate) {
         return res.status(400).json({
           error: 'Summary already exists',
@@ -42,31 +38,25 @@ const summaryController = {
       let summary;
 
       if (session.summary && regenerate) {
-        // Update existing summary
         summary = session.summary;
         summary.status = 'generating';
         await summary.save();
       } else {
-        // Create new summary
         summary = new Summary({
           session: sessionId,
           status: 'generating'
         });
         await summary.save();
 
-        // Link to session
         session.summary = summary._id;
         await session.save();
       }
 
-      // Generate summary asynchronously
       summaryService.generateSummary(sessionId, summary._id)
         .then(async (result) => {
           if (regenerate && session.summary) {
-            // Create new version
             await summary.createNewVersion(result.content, 'ai-generated');
           } else {
-            // Update current summary
             summary.content = result.content;
             summary.keyPoints = result.keyPoints;
             summary.extractedData = result.extractedData;
@@ -75,9 +65,17 @@ const summaryController = {
             await summary.save();
           }
 
+          try {
+            const patient = await Patient.findById(session.patient);
+            if (patient) {
+              await graphService.buildKnowledgeGraph(session, patient, result.extractedData);
+            }
+          } catch (graphError) {
+            console.error('Failed to build knowledge graph:', graphError);
+          }
+
           console.log(`Summary generated for session: ${sessionId}`);
 
-          // Emit real-time update via Socket.IO
           if (req.app.get('io')) {
             req.app.get('io').to(sessionId).emit('summary-completed', {
               summaryId: summary.summaryId,
@@ -113,7 +111,6 @@ const summaryController = {
     }
   },
 
-  // Get summary by ID
   async getSummary(req, res) {
     try {
       const { summaryId } = req.params;
@@ -129,7 +126,6 @@ const summaryController = {
         });
       }
 
-      // Remove previous versions from response unless requested
       if (!includeHistory) {
         summary.previousVersions = undefined;
       }
@@ -145,7 +141,6 @@ const summaryController = {
     }
   },
 
-  // Get summary by session ID
   async getSessionSummary(req, res) {
     try {
       const { sessionId } = req.params;
@@ -177,7 +172,6 @@ const summaryController = {
     }
   },
 
-  // Update summary
   async updateSummary(req, res) {
     try {
       const { summaryId } = req.params;
@@ -192,9 +186,7 @@ const summaryController = {
         });
       }
 
-      // Update content if provided
       if (content) {
-        // Save current version to history before updating
         summary.previousVersions.push({
           version: summary.version,
           content: summary.content,
@@ -204,10 +196,9 @@ const summaryController = {
 
         summary.content = { ...summary.content, ...content };
         summary.version += 1;
-        summary.isApproved = false; // Reset approval status
+        summary.isApproved = false;
       }
 
-      // Update review information
       if (reviewNotes) {
         summary.reviewNotes = reviewNotes;
       }
@@ -233,7 +224,6 @@ const summaryController = {
     }
   },
 
-  // Delete summary
   async deleteSummary(req, res) {
     try {
       const { summaryId } = req.params;
@@ -247,13 +237,11 @@ const summaryController = {
         });
       }
 
-      // Remove reference from session
       await Session.findByIdAndUpdate(
         summary.session,
         { $unset: { summary: 1 } }
       );
 
-      // Delete summary
       await Summary.findOneAndDelete({ summaryId });
 
       console.log(`Summary deleted: ${summaryId}`);
@@ -271,7 +259,6 @@ const summaryController = {
     }
   },
 
-  // Approve summary
   async approveSummary(req, res) {
     try {
       const { summaryId } = req.params;
@@ -314,7 +301,6 @@ const summaryController = {
     }
   },
 
-  // Export summary
   async exportSummary(req, res) {
     try {
       const { summaryId, format } = req.params;
@@ -336,8 +322,6 @@ const summaryController = {
         });
       }
 
-      // For now, return JSON format
-      // TODO: Implement actual PDF/Word generation
       if (format === 'json') {
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Content-Disposition', `attachment; filename="summary-${summaryId}.json"`);

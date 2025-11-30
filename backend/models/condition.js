@@ -94,20 +94,17 @@ const conditionSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes
 conditionSchema.index({ name: 1 });
 conditionSchema.index({ icd10Code: 1 });
 conditionSchema.index({ category: 1 });
 conditionSchema.index({ severity: 1 });
 
-// Text index for search
 conditionSchema.index({
   name: 'text',
   description: 'text',
   synonyms: 'text'
 });
 
-// Static method to search conditions
 conditionSchema.statics.searchConditions = function(query, options = {}) {
   const searchOptions = {
     $text: { $search: query }
@@ -126,12 +123,10 @@ conditionSchema.statics.searchConditions = function(query, options = {}) {
     .limit(options.limit || 20);
 };
 
-// Static method to find by ICD10 code
 conditionSchema.statics.findByICD10 = function(code) {
   return this.findOne({ icd10Code: code.toUpperCase() });
 };
 
-// Method to add synonym
 conditionSchema.methods.addSynonym = function(synonym) {
   if (!this.synonyms.includes(synonym.toLowerCase())) {
     this.synonyms.push(synonym.toLowerCase());

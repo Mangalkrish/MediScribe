@@ -1,8 +1,8 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const Session = require('../models/session');
 const config = require('../config');
+const graphService = require('./graphService');
 
-// Initialize Gemini client
 let genAI = null;
 let model = null;
 try {
@@ -26,7 +26,8 @@ const summaryService = {
 
       const session = await Session.findById(sessionId)
         .populate('transcriptions')
-        .populate('patient');
+        .populate('patient')
+        .exec();
 
       if (!session) {
         throw new Error('Session not found');
@@ -44,8 +45,15 @@ const summaryService = {
       if (!transcriptionText.trim()) {
         throw new Error('No completed transcriptions found');
       }
+      
+      let patientContext = '';
+      if (session.patient && session.patient.patientId) {
+        patientContext = await graphService.retrievePatientContext(session.patient.patientId);
+        console.log(`Retrieved ${patientContext.length > 0 ? 'context' : 'no context'} from KG for RAG.`);
+      }
 
-      const summaryContent = await this.generateStructuredSummary(transcriptionText, session);
+
+      const summaryContent = await this.generateStructuredSummary(transcriptionText, session, patientContext);
       const keyPoints = await this.extractKeyPoints(transcriptionText);
       const extractedData = await this.extractMedicalData(transcriptionText);
 
@@ -69,12 +77,16 @@ const summaryService = {
     }
   },
 
-  async generateStructuredSummary(transcriptionText, session) {
+  async generateStructuredSummary(transcriptionText, session, patientContext = '') {
     if (!model) {
       throw new Error('Gemini API not configured.');
     }
 
-    const prompt = `You are a medical scribe. Create structured clinical documentation from this consultation transcript.
+    const contextSection = patientContext.trim() 
+      ? `Patient's Clinical History (from RAG):\n${patientContext}\n\n` 
+      : '';
+
+    const prompt = `${contextSection}You are a medical scribe. Create structured clinical documentation from this consultation transcript.
 
     Return your response as a valid JSON object with these fields:
     - chief_complaint: Main reason for the visit
@@ -91,7 +103,6 @@ const summaryService = {
       const response = await result.response;
       const text = response.text();
       
-      // Extract JSON from response (Gemini sometimes adds extra text)
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       const jsonText = jsonMatch ? jsonMatch[0] : text;
       
@@ -118,7 +129,7 @@ const summaryService = {
         confidence: 80
       }];
     }
-
+    
     const prompt = `Extract key medical points from this consultation transcript. 
     Return a JSON array of objects with fields: category, point, confidence.
     Categories should be one of: symptom, diagnosis, medication, procedure, vital_sign.
@@ -132,7 +143,6 @@ const summaryService = {
       const response = await result.response;
       const text = response.text();
       
-      // Extract JSON from response
       const jsonMatch = text.match(/\[[\s\S]*\]/);
       const jsonText = jsonMatch ? jsonMatch[0] : '[]';
       
@@ -169,9 +179,8 @@ const summaryService = {
     try {
       const result = await model.generateContent(prompt);
       const response = await result.response;
-      const text = response.text();
+      const text = result.response.text();
       
-      // Extract JSON from response
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       const jsonText = jsonMatch ? jsonMatch[0] : '{}';
       

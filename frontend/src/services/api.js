@@ -1,5 +1,3 @@
-// API service for frontend-backend communication
-
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 class ApiService {
@@ -7,7 +5,6 @@ class ApiService {
     this.baseURL = API_BASE_URL;
   }
 
-  // Generic request method
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`;
     const config = {
@@ -33,7 +30,6 @@ class ApiService {
     }
   }
 
-  // Session methods
   async createSession(sessionData) {
     return this.request('/sessions', {
       method: 'POST',
@@ -70,7 +66,6 @@ class ApiService {
     });
   }
 
-  // Transcription methods
   async uploadAudio(sessionId, audioFile) {
     const formData = new FormData();
     formData.append('audio', audioFile);
@@ -78,7 +73,7 @@ class ApiService {
 
     return this.request('/transcribe/upload', {
       method: 'POST',
-      headers: {}, // Remove Content-Type to let browser set it for FormData
+      headers: {},
       body: formData,
     });
   }
@@ -105,7 +100,6 @@ class ApiService {
     });
   }
 
-  // Summary methods
   async generateSummary(sessionId, regenerate = false) {
     return this.request(`/sessions/${sessionId}/summary`, {
       method: 'POST',
@@ -150,12 +144,10 @@ class ApiService {
     }
   }
 
-  // Health check
   async healthCheck() {
     return this.request('/health');
   }
 
-  // Utility methods
   formatError(error) {
     return error.message || 'An unexpected error occurred';
   }
@@ -165,5 +157,4 @@ class ApiService {
   }
 }
 
-// Export singleton instance
 export default new ApiService();

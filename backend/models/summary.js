@@ -130,7 +130,7 @@ const summarySchema = new mongoose.Schema({
       type: String,
       default: '1.0'
     },
-    processingTime: Number, // in milliseconds
+    processingTime: Number,
     tokenUsage: {
       prompt: Number,
       completion: Number,
@@ -181,13 +181,11 @@ const summarySchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes
 summarySchema.index({ summaryId: 1 });
 summarySchema.index({ session: 1 });
 summarySchema.index({ status: 1 });
 summarySchema.index({ createdAt: -1 });
 
-// Virtual for word count
 summarySchema.virtual('wordCount').get(function() {
   let totalWords = 0;
   if (this.content) {
@@ -200,9 +198,7 @@ summarySchema.virtual('wordCount').get(function() {
   return totalWords;
 });
 
-// Method to create new version
 summarySchema.methods.createNewVersion = function(newContent, generatedBy) {
-  // Save current version to history
   this.previousVersions.push({
     version: this.version,
     content: this.content,
@@ -210,16 +206,14 @@ summarySchema.methods.createNewVersion = function(newContent, generatedBy) {
     generatedBy: generatedBy || 'system'
   });
   
-  // Update to new version
   this.version += 1;
   this.content = newContent;
   this.status = 'completed';
-  this.isApproved = false; // Reset approval status
+  this.isApproved = false;
   
   return this.save();
 };
 
-// Method to approve summary
 summarySchema.methods.approve = function(reviewedBy, reviewNotes) {
   this.isApproved = true;
   this.reviewedBy = reviewedBy;
@@ -229,7 +223,6 @@ summarySchema.methods.approve = function(reviewedBy, reviewNotes) {
   return this.save();
 };
 
-// Static method to find pending summaries
 summarySchema.statics.findPendingSummaries = function() {
   return this.find({ 
     status: 'completed',
@@ -237,7 +230,6 @@ summarySchema.statics.findPendingSummaries = function() {
   }).populate('session');
 };
 
-// Ensure virtual fields are serialized
 summarySchema.set('toJSON', {
   virtuals: true
 });

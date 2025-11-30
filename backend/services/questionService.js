@@ -1,8 +1,8 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const Session = require('../models/session');
 const config = require('../config');
+const graphService = require('./graphService'); 
 
-// Initialize Gemini client
 let genAI = null;
 let model = null;
 try {
@@ -18,12 +18,6 @@ try {
 }
 
 const questionService = {
-  /**
-   * Generate reflexive questions based on consultation transcript
-   * @param {string} sessionId - Session ID
-   * @param {string} transcriptionText - Consultation transcript
-   * @returns {Object} Generated questions with categories
-   */
   async generateReflexiveQuestions(sessionId, transcriptionText) {
     const startTime = Date.now();
     
@@ -34,9 +28,36 @@ const questionService = {
         throw new Error('Gemini API not configured for question generation.');
       }
 
-      const clinicalQuestions = await this.generateClinicalQuestions(transcriptionText);
-      const followUpQuestions = await this.generateFollowUpQuestions(transcriptionText);
-      const differentialQuestions = await this.generateDifferentialQuestions(transcriptionText);
+      const session = await Session.findById(sessionId)
+        .populate('transcriptions')
+        .populate('patient')
+        .exec(); 
+        
+      if (!session) {
+        throw new Error('Session not found for question generation');
+      }
+
+      const completedTranscriptions = session.transcriptions
+        .filter(t => t.status === 'completed');
+        
+      if (!completedTranscriptions || completedTranscriptions.length === 0) {
+        throw new Error('No completed transcriptions found');
+      }
+      
+      const combinedTranscriptionText = completedTranscriptions
+        .map(t => t.transcriptionText)
+        .join('\n\n');
+
+
+      let patientContext = '';
+      if (session.patient && session.patient.patientId) {
+        patientContext = await graphService.retrievePatientContext(session.patient.patientId);
+        console.log(`Retrieved ${patientContext.length > 0 ? 'context' : 'no context'} from KG for RAG.`);
+      }
+
+      const clinicalQuestions = await this.generateClinicalQuestions(combinedTranscriptionText, patientContext);
+      const followUpQuestions = await this.generateFollowUpQuestions(combinedTranscriptionText, patientContext);
+      const differentialQuestions = await this.generateDifferentialQuestions(combinedTranscriptionText, patientContext);
 
       const processingTime = Date.now() - startTime;
       console.log(`Question generation completed in ${processingTime}ms for session: ${sessionId}`);
@@ -58,23 +79,13 @@ const questionService = {
     }
   },
 
-  /**
-   * Generate clinical assessment questions
-   */
-  async generateClinicalQuestions(transcriptionText) {
-    const prompt = `Based on this medical consultation transcript, generate important clinical questions that should be asked to better understand the patient's condition.
+  async generateClinicalQuestions(transcriptionText, patientContext = '') {
+    const contextSection = patientContext.trim() 
+      ? `PATIENT HISTORY CONTEXT (from Knowledge Graph):\n${patientContext}\n\n` 
+      : '';
 
-    Focus on:
-    - Missing symptoms that should be explored
-    - Important medical history not covered
-    - Risk factors that need assessment
-    - Physical examination findings needed
-
-    Transcript: ${transcriptionText.substring(0, 3000)}
-
-    Return a JSON array of objects with fields: question, category, priority (1-5), rationale.
-    Categories should be: symptom_assessment, medical_history, risk_factors, physical_exam.
-    
+    const prompt = `${contextSection}Based on this medical consultation transcript, and considering the patient's history, generate important clinical questions that should be asked to better understand the patient's *current* condition.
+...
     Response (JSON array only):`;
 
     try {
@@ -97,25 +108,13 @@ const questionService = {
     }
   },
 
-  /**
-   * Generate follow-up care questions
-   */
-  async generateFollowUpQuestions(transcriptionText) {
-    const prompt = `Based on this medical consultation, generate important follow-up questions for the patient's next visit or ongoing care.
+  async generateFollowUpQuestions(transcriptionText, patientContext = '') {
+    const contextSection = patientContext.trim() 
+      ? `PATIENT HISTORY CONTEXT (from Knowledge Graph):\n${patientContext}\n\n` 
+      : '';
 
-    Focus on:
-    - Treatment response monitoring
-    - Medication adherence and side effects
-    - Lifestyle modifications progress
-    - Warning signs to watch for
-
-    Transcript: ${transcriptionText.substring(0, 3000)}
-
-    Return a JSON array of objects with fields: question, category, timeframe, importance.
-    Categories should be: treatment_response, medication_monitoring, lifestyle_changes, warning_signs.
-    Timeframe should be: immediate, short_term (1-2 weeks), medium_term (1 month), long_term (3+ months).
-    Importance should be: low, medium, high, critical.
-    
+    const prompt = `${contextSection}Based on this medical consultation, and considering the patient's existing chronic conditions and past treatments, generate important follow-up questions for the patient's next visit or ongoing care.
+...
     Response (JSON array only):`;
 
     try {
@@ -138,25 +137,13 @@ const questionService = {
     }
   },
 
-  /**
-   * Generate differential diagnosis questions
-   */
-  async generateDifferentialQuestions(transcriptionText) {
-    const prompt = `Based on this medical consultation, generate questions that would help differentiate between possible diagnoses or rule out serious conditions.
+  async generateDifferentialQuestions(transcriptionText, patientContext = '') {
+    const contextSection = patientContext.trim() 
+      ? `PATIENT HISTORY CONTEXT (from Knowledge Graph):\n${patientContext}\n\n` 
+      : '';
 
-    Focus on:
-    - Red flag symptoms to rule out serious conditions
-    - Questions to distinguish between similar conditions
-    - Specific tests or examinations needed
-    - Alternative explanations for symptoms
-
-    Transcript: ${transcriptionText.substring(0, 3000)}
-
-    Return a JSON array of objects with fields: question, purpose, urgency, diagnostic_value.
-    Purpose should describe what condition or concern the question addresses.
-    Urgency should be: routine, urgent, immediate.
-    Diagnostic_value should be: low, medium, high.
-    
+    const prompt = `${contextSection}Based on this medical consultation, and keeping in mind the patient's known diagnoses and past symptoms, generate questions that would help differentiate between possible *new* diagnoses or rule out serious conditions.
+...
     Response (JSON array only):`;
 
     try {
@@ -179,22 +166,9 @@ const questionService = {
     }
   },
 
-  /**
-   * Generate personalized patient education questions
-   */
   async generatePatientEducationQuestions(transcriptionText) {
     const prompt = `Based on this consultation, generate questions that would help educate the patient about their condition and improve their understanding.
-
-    Focus on:
-    - Patient's understanding of their condition
-    - Compliance and adherence concerns
-    - Lifestyle modification opportunities
-    - Prevention strategies
-
-    Transcript: ${transcriptionText.substring(0, 3000)}
-
-    Return a JSON array of objects with fields: question, educational_goal, patient_benefit.
-    
+...
     Response (JSON array only):`;
 
     try {

@@ -46,20 +46,15 @@ const TranscriptionBox = ({
   const socketRef = useRef(null);
   const audioChunks = useRef([]);
 
-  // Initialize Socket.IO connection
   useEffect(() => {
     if (sessionId) {
-      // Connect to backend Socket.IO server
       socketRef.current = io('http://localhost:5000');
       
-      // Join the session room
       socketRef.current.emit('join-session', sessionId);
       
-      // Listen for transcription completion
       socketRef.current.on('transcription-completed', (data) => {
         console.log('Received transcription update:', data);
         
-        // Update the transcription in the list
         onTranscriptionUpdate(prev => 
           prev.map(t => 
             t.transcriptionId === data.transcriptionId 
@@ -76,11 +71,9 @@ const TranscriptionBox = ({
         toast.success('Transcription completed!');
       });
 
-      // Listen for transcription failures
       socketRef.current.on('transcription-failed', (data) => {
         console.log('Received transcription failure:', data);
         
-        // Update the transcription status to failed
         onTranscriptionUpdate(prev => 
           prev.map(t => 
             t.transcriptionId === data.transcriptionId 
@@ -96,7 +89,6 @@ const TranscriptionBox = ({
         toast.error(`Transcription failed: ${data.error}`);
       });
 
-      // Listen for live transcription updates
       socketRef.current.on('live-transcription', (data) => {
         console.log('Received live transcription:', data);
         if (data.transcriptionId === currentRecordingId) {
@@ -104,7 +96,6 @@ const TranscriptionBox = ({
         }
       });
 
-      // Cleanup on unmount
       return () => {
         if (socketRef.current) {
           socketRef.current.disconnect();
@@ -113,7 +104,6 @@ const TranscriptionBox = ({
     }
   }, [sessionId, currentRecordingId, onTranscriptionUpdate]);
 
-  // Start/stop recording
   const toggleRecording = async () => {
     if (!sessionId) {
       toast.error('Please start a session first');
@@ -121,13 +111,11 @@ const TranscriptionBox = ({
     }
 
     if (isRecording) {
-      // Stop recording
       if (mediaRecorder) {
         mediaRecorder.stop();
       }
       setIsRecording(false);
     } else {
-      // Start recording
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ 
           audio: {
@@ -143,12 +131,10 @@ const TranscriptionBox = ({
         
         audioChunks.current = [];
 
-        // Generate a unique recording ID for live updates
         const recordingId = `live_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         setCurrentRecordingId(recordingId);
         setLiveTranscript('');
 
-        // Add live transcription placeholder
         const liveTranscriptionEntry = {
           transcriptionId: recordingId,
           transcriptionText: '',
@@ -162,7 +148,6 @@ const TranscriptionBox = ({
           if (event.data.size > 0) {
             audioChunks.current.push(event.data);
             
-            // Send audio chunk for live transcription every 2 seconds
             if (audioChunks.current.length >= 2) {
               const audioBlob = new Blob(audioChunks.current, { type: 'audio/webm' });
               await sendLiveAudioChunk(audioBlob, recordingId);
@@ -173,19 +158,16 @@ const TranscriptionBox = ({
         recorder.onstop = async () => {
           const audioBlob = new Blob(audioChunks.current, { type: 'audio/webm' });
           
-          // Remove live transcription and upload final audio
           onTranscriptionUpdate(prev => prev.filter(t => t.transcriptionId !== recordingId));
           await uploadAudio(audioBlob, 'recording.webm');
           
-          // Reset live transcript
           setLiveTranscript('');
           setCurrentRecordingId(null);
           
-          // Stop all tracks to release microphone
           stream.getTracks().forEach(track => track.stop());
         };
 
-        recorder.start(1000); // Collect data every second for live streaming
+        recorder.start(1000);
         setMediaRecorder(recorder);
         setIsRecording(true);
         toast.success('Recording started');
@@ -197,7 +179,6 @@ const TranscriptionBox = ({
     }
   };
 
-  // Send audio chunk for live transcription
   const sendLiveAudioChunk = async (audioBlob, recordingId) => {
     try {
       const formData = new FormData();
@@ -220,7 +201,6 @@ const TranscriptionBox = ({
     }
   };
 
-  // Handle file upload
   const handleFileUpload = (event) => {
     const file = event.target.files[0];
     if (file) {
@@ -228,7 +208,6 @@ const TranscriptionBox = ({
     }
   };
 
-  // Upload audio file
   const uploadAudio = async (audioData, filename) => {
     if (!sessionId) {
       toast.error('Please start a session first');
@@ -251,7 +230,6 @@ const TranscriptionBox = ({
         const data = await response.json();
         toast.success('Audio uploaded for transcription');
         
-        // Add placeholder transcription that will be updated
         const newTranscription = {
           transcriptionId: data.transcriptionId,
           transcriptionText: 'Processing...',
@@ -275,7 +253,6 @@ const TranscriptionBox = ({
     }
   };
 
-  // Edit transcription
   const startEdit = (transcription) => {
     setEditingId(transcription.transcriptionId);
     setEditText(transcription.transcriptionText);
@@ -295,7 +272,6 @@ const TranscriptionBox = ({
       });
 
       if (response.ok) {
-        // Update local state
         onTranscriptionUpdate(prev => 
           prev.map(t => 
             t.transcriptionId === editingId 
@@ -320,12 +296,10 @@ const TranscriptionBox = ({
     setEditText('');
   };
 
-  // Format timestamp
   const formatTime = (timestamp) => {
     return new Date(timestamp).toLocaleTimeString();
   };
 
-  // Get localized listening text
   const getListeningText = (langCode) => {
     const listeningTexts = {
       'en': 'Listening...',
@@ -340,7 +314,6 @@ const TranscriptionBox = ({
     return listeningTexts[langCode] || listeningTexts['en'];
   };
 
-  // Language options
   const languageOptions = [
     { code: 'en', name: 'English', flag: '🇺🇸', nativeName: 'English' },
     { code: 'hi', name: 'हिन्दी (Hindi)', flag: '🇮🇳', nativeName: 'हिन्दी' },
@@ -354,7 +327,6 @@ const TranscriptionBox = ({
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* Language Selection */}
       <Box sx={{ mb: 2 }}>
         <FormControl size="small" sx={{ minWidth: 200 }}>
           <InputLabel>Transcription Language</InputLabel>
@@ -375,7 +347,6 @@ const TranscriptionBox = ({
         </FormControl>
       </Box>
 
-      {/* Recording Controls */}
       <Box sx={{ mb: 2, display: 'flex', gap: 1, alignItems: 'center' }}>
         <Button
           variant={isRecording ? "contained" : "outlined"}
@@ -414,7 +385,6 @@ const TranscriptionBox = ({
         )}
       </Box>
 
-      {/* Live Transcription Display */}
       {isRecording && (
         <Box sx={{ mb: 2 }}>
           <Alert 
@@ -436,8 +406,7 @@ const TranscriptionBox = ({
           </Alert>
         </Box>
       )}
-
-      {/* Transcriptions List */}
+    
       <Paper sx={{ flex: 1, p: 1, overflow: 'auto', maxHeight: 500 }}>
         {!isSessionActive && (
           <Alert severity="info" sx={{ mb: 2 }}>

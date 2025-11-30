@@ -12,7 +12,7 @@ const sessionSchema = new mongoose.Schema({
   patient: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Patient',
-    required: false // Can be null for anonymous sessions
+    required: false
   },
   doctorName: {
     type: String,
@@ -41,7 +41,7 @@ const sessionSchema = new mongoose.Schema({
     type: Date
   },
   duration: {
-    type: Number, // in minutes
+    type: Number,
     default: 0
   },
   status: {
@@ -119,22 +119,19 @@ const sessionSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes
 sessionSchema.index({ sessionId: 1 });
 sessionSchema.index({ patient: 1 });
 sessionSchema.index({ doctorId: 1 });
 sessionSchema.index({ startTime: -1 });
 sessionSchema.index({ status: 1 });
 
-// Virtual for session duration calculation
 sessionSchema.virtual('calculatedDuration').get(function() {
   if (this.endTime && this.startTime) {
-    return Math.round((this.endTime - this.startTime) / (1000 * 60)); // minutes
+    return Math.round((this.endTime - this.startTime) / (1000 * 60));
   }
   return 0;
 });
 
-// Pre-save middleware to update duration
 sessionSchema.pre('save', function(next) {
   if (this.endTime && this.startTime) {
     this.duration = Math.round((this.endTime - this.startTime) / (1000 * 60));
@@ -142,7 +139,6 @@ sessionSchema.pre('save', function(next) {
   next();
 });
 
-// Method to end session
 sessionSchema.methods.endSession = function() {
   this.endTime = new Date();
   this.status = 'completed';
@@ -150,12 +146,10 @@ sessionSchema.methods.endSession = function() {
   return this.save();
 };
 
-// Static method to find active sessions
 sessionSchema.statics.findActiveSessions = function() {
   return this.find({ status: 'active' }).populate('patient').populate('transcriptions');
 };
 
-// Ensure virtual fields are serialized
 sessionSchema.set('toJSON', {
   virtuals: true
 });

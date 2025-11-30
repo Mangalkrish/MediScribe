@@ -5,7 +5,6 @@ const fs = require('fs').promises;
 const path = require('path');
 
 const transcriptionController = {
-  // Upload and transcribe audio file
   async uploadAudio(req, res) {
     try {
       const { sessionId } = req.body;
@@ -25,10 +24,8 @@ const transcriptionController = {
         });
       }
 
-      // Verify session exists
       const session = await Session.findById(sessionId);
       if (!session) {
-        // Clean up uploaded file
         await fs.unlink(audioFile.path).catch(() => {});
         return res.status(404).json({
           error: 'Session not found',
@@ -36,7 +33,6 @@ const transcriptionController = {
         });
       }
 
-      // Create transcription record
       const transcription = new Transcription({
         session: sessionId,
         audioFile: {
@@ -46,19 +42,16 @@ const transcriptionController = {
           size: audioFile.size,
           mimeType: audioFile.mimetype
         },
-        transcriptionText: '', // Initialize with empty string to satisfy validation
+        transcriptionText: '',
         status: 'processing'
       });
 
       await transcription.save();
 
-      // Start transcription process
       console.log(`Starting transcription for file: ${audioFile.filename}`);
       
-      // Get language from request (default to English)
       const language = req.body.language || 'en';
       
-      // Process transcription asynchronously
       transcriptionService.transcribeAudio(audioFile.path, transcription._id, language)
         .then(async (result) => {
           transcription.transcriptionText = result.text;
@@ -69,13 +62,11 @@ const transcriptionController = {
           
           await transcription.save();
           
-          // Add to session
           session.transcriptions.push(transcription._id);
           await session.save();
           
           console.log(`Transcription completed for ID: ${transcription.transcriptionId}`);
           
-          // Emit real-time update via Socket.IO
           if (req.app.get('io')) {
             req.app.get('io').to(sessionId).emit('transcription-completed', {
               transcriptionId: transcription.transcriptionId,
@@ -106,7 +97,6 @@ const transcriptionController = {
     } catch (error) {
       console.error('Error in uploadAudio:', error);
       
-      // Clean up uploaded file if exists
       if (req.file) {
         await fs.unlink(req.file.path).catch(() => {});
       }
@@ -118,7 +108,6 @@ const transcriptionController = {
     }
   },
 
-  // Get transcription by ID
   async getTranscription(req, res) {
     try {
       const { transcriptionId } = req.params;
@@ -145,13 +134,11 @@ const transcriptionController = {
     }
   },
 
-  // Get all transcriptions for a session
   async getSessionTranscriptions(req, res) {
     try {
       const { sessionId } = req.params;
       const { page = 1, limit = 20, status } = req.query;
 
-      // Verify session exists
       const session = await Session.findById(sessionId);
       if (!session) {
         return res.status(404).json({
@@ -191,7 +178,6 @@ const transcriptionController = {
     }
   },
 
-  // Start streaming transcription
   async startStreamTranscription(req, res) {
     try {
       const { sessionId } = req.body;
@@ -203,7 +189,6 @@ const transcriptionController = {
         });
       }
 
-      // Verify session exists
       const session = await Session.findById(sessionId);
       if (!session) {
         return res.status(404).json({
@@ -212,8 +197,6 @@ const transcriptionController = {
         });
       }
 
-      // This would typically set up WebSocket connection for real-time transcription
-      // For now, return a placeholder response
       res.json({
         message: 'Streaming transcription started',
         sessionId,
@@ -230,7 +213,6 @@ const transcriptionController = {
     }
   },
 
-  // Update transcription (manual editing)
   async updateTranscription(req, res) {
     try {
       const { transcriptionId } = req.params;
@@ -245,7 +227,6 @@ const transcriptionController = {
         });
       }
 
-      // Save edit history
       if (transcriptionText && transcriptionText !== transcription.transcriptionText) {
         transcription.editHistory.push({
           originalText: transcription.transcriptionText,
@@ -278,7 +259,6 @@ const transcriptionController = {
     }
   },
 
-  // Delete transcription
   async deleteTranscription(req, res) {
     try {
       const { transcriptionId } = req.params;
@@ -292,20 +272,17 @@ const transcriptionController = {
         });
       }
 
-      // Remove from session
       await Session.findByIdAndUpdate(
         transcription.session,
         { $pull: { transcriptions: transcription._id } }
       );
 
-      // Delete audio file if exists
       if (transcription.audioFile && transcription.audioFile.path) {
         await fs.unlink(transcription.audioFile.path).catch(() => {
           console.warn(`Failed to delete audio file: ${transcription.audioFile.path}`);
         });
       }
 
-      // Delete transcription
       await Transcription.findOneAndDelete({ transcriptionId });
 
       res.json({
@@ -321,7 +298,6 @@ const transcriptionController = {
     }
   },
 
-  // Real-time stream transcription
   async startStreamTranscription(req, res) {
     const multer = require('multer');
     const path = require('path');
@@ -337,10 +313,9 @@ const transcriptionController = {
           cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
         }
       }),
-      limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit for chunks
+      limits: { fileSize: 10 * 1024 * 1024 }
     });
 
-    // Handle file upload
     upload.single('audio')(req, res, async (err) => {
       if (err) {
         return res.status(400).json({
@@ -362,13 +337,10 @@ const transcriptionController = {
 
         console.log(`Processing live audio chunk for session: ${sessionId}`);
 
-        // Get language from request (default to English)
         const language = req.body.language || 'en';
         
-        // Process the audio chunk for live transcription
         const result = await transcriptionService.transcribeAudio(audioFile.path, `live_${recordingId}`, language);
         
-        // Emit live transcription via Socket.IO
         if (req.app.get('io') && result.text) {
           req.app.get('io').to(sessionId).emit('live-transcription', {
             transcriptionId: recordingId,
@@ -390,7 +362,6 @@ const transcriptionController = {
       } catch (error) {
         console.error('Error in live stream transcription:', error);
         
-        // Clean up uploaded file if exists
         if (req.file) {
           await fs.unlink(req.file.path).catch(() => {});
         }
